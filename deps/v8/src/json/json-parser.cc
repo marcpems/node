@@ -2534,6 +2534,16 @@ JsonString JsonParser<Char>::ScanJsonString(bool needs_internalization) {
 
   while (true) {
     if constexpr (sizeof(Char) == 2) {
+      // After an escape, check nearby characters before restarting a vector
+      // scan. Once a non-Latin1 code unit was seen, bits need not be updated.
+      if (has_escape && bits > unibrow::Latin1::kMaxChar) {
+        const Char* limit =
+            cursor_ + std::min<size_t>(stride, end_ - cursor_);
+        for (; cursor_ < limit; ++cursor_) {
+          Char c = *cursor_;
+          if (c == '\\' || c == '"' || c < 0x20) goto scan_done;
+        }
+      }
       // While all characters seen so far are Latin1 (<= 0xff), also check for
       // characters > 0xff so `bits` tracks whether the string can be one-byte
       // converted.
@@ -2585,6 +2595,7 @@ JsonString JsonParser<Char>::ScanJsonString(bool needs_internalization) {
       if (MayTerminateJsonString(character_json_scan_flags[c])) break;
     }
 
+  scan_done:
     if (V8_UNLIKELY(is_at_end())) {
       AllowGarbageCollection allow_before_exception;
       ReportUnexpectedToken(JsonToken::ILLEGAL,

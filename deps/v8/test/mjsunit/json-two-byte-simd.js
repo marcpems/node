@@ -23,4 +23,7 @@ for (let n = 0; n < 16; n++) {
   const text = head + '\n"\\\u000b\ud83d\ude00\udfff' + tail;
   assertEquals('"' + head + '\\n\\"\\\\\\u000b\ud83d\ude00\\udfff' + tail + '"',
                JSON.stringify(text));
+  const parsed = '"\\u0100' + '\\n\\"\\\\' + tail.slice(n) + '"';
+  assertEquals('\u0100\n"\\' + tail.slice(n), JSON.parse(parsed));
+  assertThrows(() => JSON.parse(parsed.slice(0, -1) + '\x01"'), SyntaxError);
 }
