@@ -1,0 +1,60 @@
+name: Validate stringify-only v26 change
+on:
+  push:
+    branches: [perf-split-stringify-x64]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b6255e84cec2dcb53709b68df46c789074b21054
+          persist-credentials: false
+      - shell: cmd
+        env:
+          config_flags: --v8-disable-temporal-support
+        run: call vcbuild.bat x64 thin-lto no-cctest openssl-no-asm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: split
+          path: Release/node.exe
+          if-no-files-found: error
+          retention-days: 7
+  compare:
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            split-stringify.cjs
+            deps/v8/test/mjsunit/mjsunit.js
+            deps/v8/test/mjsunit/json-two-byte-simd.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: stock
+          path: stock
+          run-id: 46140915336
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: split
+          path: split
+      - shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          Get-CimInstance Win32_Processor | Select-Object Name,NumberOfLogicalProcessors
+          foreach ($b in 'stock','split') {
+            & ".\$b\node.exe" -e "require('node:assert/strict').equal(process.arch,'x64');for(const f of process.argv.slice(1))require('node:vm').runInThisContext(require('node:fs').readFileSync(f,'utf8'),{filename:f})" deps\v8\test\mjsunit\mjsunit.js deps\v8\test\mjsunit\json-two-byte-simd.js
+          }
+          node split-stringify.cjs stock\node.exe split\node.exe results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: split-stringify-results
+          path: results.json
