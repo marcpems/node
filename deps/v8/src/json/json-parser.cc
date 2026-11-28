@@ -2387,7 +2387,15 @@ Handle<String> JsonParser<Char>::DecodeString(
       CopyChars(dest, chars_ + string.start(), string.length());
       return intermediate;
     }
-    DecodeString(dest, string.start(), string.length());
+    if constexpr (sizeof(Char) == 2 && std::is_same_v<Char, SinkChar>) {
+      if (string.dense_escapes()) {
+        DecodeString<true>(dest, string.start(), string.length());
+      } else {
+        DecodeString(dest, string.start(), string.length());
+      }
+    } else {
+      DecodeString(dest, string.start(), string.length());
+    }
 
     if (!string.internalize()) return intermediate;
 
@@ -2440,14 +2448,14 @@ Handle<String> JsonParser<Char>::MakeString(const JsonString& string,
 }
 
 template <typename Char>
-template <typename SinkChar>
+template <bool fused, typename SinkChar>
 void JsonParser<Char>::DecodeString(SinkChar* sink, uint32_t start,
                                     uint32_t length) {
   namespace hw = hwy::HWY_NAMESPACE;
   const Char* cursor = chars_ + start;
   const Char* scalar_end = cursor;
   while (length > 0) {
-    if constexpr (sizeof(Char) == 2 && std::is_same_v<Char, SinkChar>) {
+    if constexpr (fused) {
       if (cursor >= scalar_end) {
         hw::CappedTag<Char, 8> tag;
         const size_t lanes = hw::Lanes(tag);
@@ -2627,7 +2635,10 @@ JsonString JsonParser<Char>::ScanJsonString(bool needs_internalization) {
       bool internalize =
           needs_internalization ||
           (sizeof(Char) == 1 && length < kMaxInternalizedStringValueLength);
-      return JsonString(start, length, convert, internalize, has_escape);
+      // Excess source units estimate escape density without another scan.
+      const bool dense = sizeof(Char) == 2 && has_escape && length >= 32 &&
+                         offset - start >= (length + 3) / 4;
+      return JsonString(start, length, convert, internalize, has_escape, dense);
     }
 
     if (*cursor_ == '\\') {

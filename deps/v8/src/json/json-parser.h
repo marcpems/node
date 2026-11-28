@@ -44,12 +44,13 @@ class JsonString final {
         is_index_(true) {}
 
   JsonString(uint32_t start, uint32_t length, bool needs_conversion,
-             bool internalize, bool has_escape)
+             bool internalize, bool has_escape, bool dense_escapes = false)
       : start_(start),
         length_(length),
         needs_conversion_(needs_conversion),
         internalize_(internalize),
         has_escape_(has_escape),
+        dense_escapes_(dense_escapes),
         is_index_(false) {}
 
   bool internalize() const {
@@ -66,6 +67,8 @@ class JsonString final {
     DCHECK(!is_index_);
     return has_escape_;
   }
+
+  bool dense_escapes() const { return dense_escapes_; }
 
   uint32_t start() const {
     DCHECK(!is_index_);
@@ -93,6 +96,7 @@ class JsonString final {
   const bool needs_conversion_ : 1;
   const bool internalize_ : 1;
   const bool has_escape_ : 1;
+  const bool dense_escapes_ : 1 = false;
   const bool is_index_ : 1;
 };
 
@@ -387,7 +391,7 @@ class JsonParser final {
   Handle<String> MakeString(const JsonString& string,
                             Handle<String> hint = Handle<String>());
 
-  template <typename SinkChar>
+  template <bool fused = false, typename SinkChar>
   void DecodeString(SinkChar* sink, uint32_t start, uint32_t length);
 
   template <typename SinkSeqString>
