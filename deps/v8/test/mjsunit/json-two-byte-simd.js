@@ -24,3 +24,13 @@ for (let n = 0; n < 16; n++) {
   assertEquals('"' + head + '\\n\\"\\\\\\u000b\ud83d\ude00\\udfff' + tail + '"',
                JSON.stringify(text));
 }
+
+for (let offset = 0; offset < 16; ++offset) {
+  const head = '\u0100'.repeat(offset);
+  for (const tail of ['', '\u0101', '\u0101'.repeat(31)]) {
+    const encoded = head + '\\u4e2d\\n\\"\\\\\\ud800\\ud83d\\ude00' + tail;
+    const decoded = head + '\u4e2d\n"\\\ud800\ud83d\ude00' + tail;
+    assertEquals(decoded, JSON.parse('"' + encoded + '"'));
+    assertEquals({[decoded]: 1}, JSON.parse('{"' + encoded + '":1}'));
+  }
+}

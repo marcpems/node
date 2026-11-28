@@ -2443,17 +2443,42 @@ template <typename Char>
 template <typename SinkChar>
 void JsonParser<Char>::DecodeString(SinkChar* sink, uint32_t start,
                                     uint32_t length) {
+  namespace hw = hwy::HWY_NAMESPACE;
   const Char* cursor = chars_ + start;
+  const Char* scalar_end = cursor;
   while (length > 0) {
-    // Copy everything until the first escape character
-    const Char* backslash_pos = std::find(cursor, cursor + length, '\\');
-    size_t to_copy = backslash_pos - cursor;
-    std::copy_n(cursor, to_copy, sink);
-    length -= to_copy;
-    cursor += to_copy;
-    sink += to_copy;
-
-    if (length == 0) return;
+    if constexpr (sizeof(Char) == 2 && std::is_same_v<Char, SinkChar>) {
+      if (cursor >= scalar_end) {
+        hw::CappedTag<Char, 8> tag;
+        const size_t lanes = hw::Lanes(tag);
+        scalar_end = cursor + std::min<size_t>(length, lanes);
+        if (length >= lanes) {
+          const auto block = hw::LoadU(tag, cursor);
+          if (hw::AllFalse(tag, hw::Eq(block, hw::Set(tag, '\\')))) {
+            hw::StoreU(block, tag, sink);
+            cursor += lanes;
+            sink += lanes;
+            length -= lanes;
+            continue;
+          }
+        }
+      }
+      // Decode the entire marked block without searching again after each
+      // escape. A multi-character escape can advance beyond scalar_end.
+      if (*cursor != '\\') {
+        *sink++ = *cursor++;
+        --length;
+        continue;
+      }
+    } else {
+      const Char* backslash_pos = std::find(cursor, cursor + length, '\\');
+      size_t to_copy = backslash_pos - cursor;
+      std::copy_n(cursor, to_copy, sink);
+      length -= to_copy;
+      cursor += to_copy;
+      sink += to_copy;
+      if (length == 0) return;
+    }
 
     cursor++;
 
