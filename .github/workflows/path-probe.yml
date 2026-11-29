@@ -33,7 +33,10 @@ jobs:
           $prefix = Join-Path $env:RUNNER_TEMP 'pinned-compiler'
           npm.cmd install --prefix $prefix --ignore-scripts --no-audit --no-fund --save-exact typescript@5.9.3
           node survey-path\compare.cjs $npmDir "$prefix\node_modules\typescript" results.json
+          node survey-path\profile.cjs $npmDir "$prefix\node_modules\typescript" profiles.json
       - uses: actions/upload-artifact@v4
         with:
           name: path-${{ matrix.arch }}
-          path: results.json
+          path: |
+            results.json
+            profiles.json
