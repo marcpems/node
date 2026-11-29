@@ -42,7 +42,7 @@ jobs:
             if ((git diff --cached --name-only) -ne 'deps/v8/src/json/json-parser.cc') {throw 'unexpected parser patch'}
             if ((git rev-parse ':deps/v8/src/json/json-parser.cc') -ne 'ea13f3d309fa277eba5efc9103f50bce69475875') {throw 'wrong parser'}
           }
-          git write-tree
+          Write-Host "Resolved source tree: $(git write-tree)"
           git diff --cached --stat
       - name: Verify native host and Visual Studio components
         shell: pwsh
