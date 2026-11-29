@@ -1,8 +1,0 @@
-{
-  "packages": {
-    "root": {
-      "url": "./root",
-      "dependencies": {"nonexistent": "nonexistent-key"}
-    }
-  }
-}

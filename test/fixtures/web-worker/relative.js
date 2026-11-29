@@ -1,3 +1,0 @@
-'use strict';
-
-postMessage('relative');

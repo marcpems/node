@@ -1,0 +1,40 @@
+name: Windows native package operation sampling
+on:
+  push:
+    branches: ['perf-native-ops-*']
+permissions:
+  contents: read
+jobs:
+  sample:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: [{"os": "windows-11-arm", "arch": "arm64", "shard": "0", "tasks": "react express typescript three svelte prettier webpack mongoose"}, {"os": "windows-2025", "arch": "x64", "shard": "0", "tasks": "react express typescript three svelte prettier webpack mongoose"}]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Fetch verified native release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $arch='${{ matrix.arch }}'
+          $hash=@{arm64='00edc356a01d7fe586beebe7519bb1acdff9dd62064ce4cf12ff1ed4a8d1810e';x64='f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb'}
+          New-Item -ItemType Directory bins | Out-Null
+          curl.exe -fsSL --retry 2 -o bins\release.exe "https://nodejs.org/dist/v26.13.1/win-$arch/node.exe"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash bins\release.exe).Hash -ne $hash[$arch]) {throw 'release verification failed'}
+      - name: Run checked operations
+        shell: pwsh
+        run: |
+          node harness\driver.cjs ${{ matrix.arch }} ${{ matrix.tasks }}
+          if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: samples-${{ matrix.arch }}-${{ matrix.shard }}
+          path: samples.enc
+          if-no-files-found: error
+          retention-days: 7
