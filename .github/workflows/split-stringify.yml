@@ -1,7 +1,5 @@
 name: Native Windows JSON build controls
-on:
-  push:
-    branches: [perf-native-json-controls-v2]
+on: workflow_dispatch
 permissions:
   contents: read
 jobs:
