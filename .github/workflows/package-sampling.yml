@@ -1,7 +1,7 @@
 name: Windows native package operation sampling
 on:
   push:
-    branches: ['perf-native-ops-*']
+    branches: ['perf-native-ops-pilot-20261129']
 permissions:
   contents: read
 jobs:
