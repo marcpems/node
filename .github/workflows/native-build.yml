@@ -2,7 +2,6 @@ name: Native Windows JSON build controls
 on:
   push:
     branches: [perf-native-json-controls-v1]
-    paths: ['.github/workflows/native-build.yml']
 permissions:
   contents: read
 jobs:
